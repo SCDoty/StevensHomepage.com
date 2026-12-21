@@ -85,10 +85,15 @@ function initRadarMap(lat, lon) {
         radarMap = L.map('radar-map', { zoomControl: true })
                    .setView([lat, lon], 7);
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/">CARTO</a>',
-            subdomains: 'abcd',
+        // CARTO basemaps now require an API key; Esri's dark gray canvas is keyless.
+        const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+        L.tileLayer(`${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
+            attribution: 'Tiles © <a href="https://www.esri.com/">Esri</a>',
             maxZoom: 12
+        }).addTo(radarMap);
+        L.tileLayer(`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {
+            maxZoom: 12,
+            pane: 'shadowPane'   // keep city labels above the radar overlay
         }).addTo(radarMap);
 
         fetch('https://api.rainviewer.com/public/weather-maps.json')
@@ -99,6 +104,7 @@ function initRadarMap(lat, lon) {
                     `https://tilecache.rainviewer.com${latest.path}/256/{z}/{x}/{y}/2/1_1.png`,
                     {
                         tileSize: 256,
+                        maxNativeZoom: 7,   // RainViewer serves no tiles past zoom 7
                         opacity: 0.6,
                         attribution: '<a href="https://www.rainviewer.com">Rain Viewer</a>'
                     }
