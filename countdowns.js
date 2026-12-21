@@ -48,9 +48,6 @@ fetch('https://api.jolpi.ca/ergast/f1/current/next.json')
 (async function loadLFC() {
     const TEAM_ID = 364;
     const now = new Date();
-    const future = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-    const fmt = d => d.toISOString().slice(0, 10).replace(/-/g, '');
-    const dateRange = `${fmt(now)}-${fmt(future)}`;
 
     const leagues = [
         { slug: 'eng.1',          name: 'Premier League' },
@@ -61,12 +58,18 @@ fetch('https://api.jolpi.ca/ergast/f1/current/next.json')
 
     let next = null;
 
-    for (const league of leagues) {
+    // ESPN's scoreboard date-range query now returns 400; the team schedule
+    // endpoint with fixture=true lists upcoming matches per competition.
+    const results = await Promise.all(leagues.map(league =>
+        fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/teams/${TEAM_ID}/schedule?fixture=true`)
+            .then(r => r.ok ? r.json() : null)
+            .then(data => ({ league, data }))
+            .catch(() => ({ league, data: null }))
+    ));
+
+    for (const { league, data } of results) {
+        if (!data) continue;
         try {
-            const r = await fetch(
-                `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/scoreboard?dates=${dateRange}&limit=200`
-            );
-            const data = await r.json();
             for (const ev of (data.events || [])) {
                 const comp = ev.competitions && ev.competitions[0];
                 if (!comp) continue;
